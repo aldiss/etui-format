@@ -82,6 +82,8 @@ KEY_RE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 EXT_KEY_RE = re.compile(r"^(?=.{3,128}$)[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+$")
 VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+# §10.2: a file's other files of the same recording, so a reader can keep listener data across a new file (§7)
+SAME_RECORDING = "io.github.aldiss.etui.same-recording"
 TS_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$")
 DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 # RFC 5646 well-formedness, approximately: language, extlang, script, region, variants, extensions, private use.
@@ -853,6 +855,7 @@ class Manifest(Checker):
                 self.skyline(f, w)
             self.rights(f, w)
             self.extensions(f, w)
+            self.same_recording(f, w)
             if path is not None:
                 if path in self.audio:
                     self.rep.err(1, f"{w}.path {path!r} is listed twice")
@@ -862,6 +865,34 @@ class Manifest(Checker):
                     self.rep.err(2, f"{w}.path {path!r} collides with {other!r}")
                 folded[fold(path)] = path
                 self.audio[path] = f
+
+    def same_recording(self, f, w):
+        """§10.2: the same-recording key's value is an object whose sha256 is a non-empty array of distinct SHA-256s, none
+        of them the file's own. A reader skips what it can't read and keeps no listener data by it (§7), so a value that
+        isn't as §10.2 says is a warning: the file stays valid."""
+        ext = f.get("extensions")
+        if type(ext) is not dict or SAME_RECORDING not in ext:
+            return
+        value = ext[SAME_RECORDING]
+        where = f"{w}.extensions {SAME_RECORDING}"
+        listed = value.get("sha256") if type(value) is dict else None
+        if type(listed) is not list:
+            self.rep.warn(f"{where} isn't an object with a sha256 array (§10.2); readers ignore it")
+            return
+        if not listed:
+            self.rep.warn(f"{where}.sha256 is empty (§10.2); it names no other file")
+            return
+        own = f.get("sha256")
+        seen = {}
+        for i, sha in enumerate(listed):
+            if type(sha) is not str or not SHA_RE.fullmatch(sha):
+                self.rep.warn(f"{where}.sha256[{i}] isn't 64 lowercase hex digits (§10.2); readers skip it")
+            elif sha == own:
+                self.rep.warn(f"{where}.sha256[{i}] is the file's own sha256 (§10.2); it names no other file")
+            elif sha in seen:
+                self.rep.warn(f"{where}.sha256[{i}] repeats sha256[{seen[sha]}] (§10.2)")
+            else:
+                seen[sha] = i
 
     def stretch(self, item, w, file):
         duration = file.get("duration_ms") if file and is_int(file.get("duration_ms"), 0, MAX_MS) else None

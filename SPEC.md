@@ -317,7 +317,7 @@ The manifest keeps three things apart:
   - When the item lacks the field, a reader MAY use the embedded value.
   - A reader MUST NOT show embedded text for any other field.
 
-- **Skyline:** one byte per second of audio, base64 without line breaks: the RMS level of that second of the audio mixed to mono, in dB full scale, mapped linearly so that 0 is -60 dB or quieter and 255 is 0 dB (`round((dB + 60) / 60 × 255)`, kept within 0 to 255). A last partial second counts as a second, so there are `ceil(duration_ms / 1000)` bytes, give or take one. A reader that streams a file draws its skyline from this and evens out its volume with it, limiting a boost by `loudness.true_peak_dbtp` where given; a reader with the file may measure its own instead. Readers that don't know it ignore it.
+- **Skyline:** one byte per second of audio, base64 without line breaks: the RMS level of that second of the audio mixed to mono, in dB full scale, mapped linearly so that 0 is -60 dB or quieter and 255 is 0 dB (`round((dB + 60) / 60 × 255)`, kept within 0 to 255). The mix to mono is (L + R) / √2 at 11,025 Hz, and a mono file keeps its own level; (L + R) / 2 would come out 3 dB lower. A last partial second counts as a second, so there are `ceil(duration_ms / 1000)` bytes, give or take one. A reader that streams a file draws its skyline from this and evens out its volume with it, limiting a boost by `loudness.true_peak_dbtp` where given; a reader with the file may measure its own instead. Readers that don't know it ignore it.
 
 ### 5.2 Sections
 
@@ -481,13 +481,20 @@ Any file can carry any `id`, and nothing in 1.0 proves who made a file. So when 
 
 | The new `revision` is | The reader |
 |---|---|
-| higher | MUST NOT replace the stored collection before showing the listener what would change and getting their yes. What would change means: title and curator, and which items are added, removed or have a new file. Until then it keeps the stored collection and its listener data |
+| higher | MUST NOT replace the stored collection before showing the listener what would change and getting their yes. What would change means: title and curator, and which items are added, removed or have a new file. Until then it keeps the stored collection and its listener data. One exception: a stored revision that is gone (below) |
 | the same | Changes nothing if the manifest is identical. If it differs, the reader SHOULD say so, and MAY offer to replace it as above |
 | lower | Keeps what it has, and says that it holds a newer revision |
+
+**When the stored revision is gone:** a reader that streams a collection, with none of its files on the device, MAY take a higher revision without asking once the stored revision's address answers 404 or 410. This holds only when no item is added or removed, and every new file is the same recording as the one it takes the place of (below). Otherwise the reader asks as usual.
 
 **After a replacement**
 - **Listener data stays** with every item whose `id` and file `sha256` are unchanged.
 - **A new file:** an item with a new file (same `id`, different `sha256`) counts as a new recording, and its position is dropped.
+- **The same recording in a new file:** a reader MAY keep an item's listener data when its new file is the same recording as the file it held, such as a FLAC in place of an AAC encoded from it.
+  - Each file stands for a set of checksums: its `sha256`, the `sha256` of its `io.github.aldiss.etui.encoded-from`, and those its `io.github.aldiss.etui.same-recording` lists (§10.2).
+  - Two files are the same recording when their sets share a checksum and their lengths differ by at most 1,000 ms.
+  - The data keeps its times. A position or a mark past the end of a shorter new file ends at its end.
+  - The review still lists the item as having a new file.
 - **Positions outside the stretch:** a position that falls outside an item's new stretch is dropped.
 - **Removed items:** marks on them SHOULD be kept, so the listener can export them.
 - **History:** a reader SHOULD keep where each accepted revision came from (the file name, the place it was opened from), so the listener can see it.
@@ -562,6 +569,9 @@ A collection is **valid** when:
 - **Where:** producers put their own data in an `extensions` object on the collection, the event, `rym_list`, a person, a section, an `album` object, a file, an item or a lyrics file.
 - **Keys** are 3 to 128 characters of `A–Z a–z 0–9 _ -`, in two or more parts separated by dots. Reverse DNS is recommended (`com.example.lights`). Values are any JSON, within the manifest's nesting limit.
 - **Readers** ignore extensions they don't understand, and keep them when they rewrite a collection.
+- **Etui's keys on a file:** two keys say which files hold one recording, for §7. A reader skips a value it can't read.
+  - `io.github.aldiss.etui.encoded-from`: the file this one was encoded from, as an object: `sha256`, that file's SHA-256 in 64 lowercase hex digits, and optionally its size in `bytes` and its `format` (§5.1). For example `{"sha256": "9f2c…", "bytes": 14230111, "format": "flac"}`.
+  - `io.github.aldiss.etui.same-recording`: other files of the same recording, as an object whose `sha256` is a non-empty array of SHA-256s in 64 lowercase hex digits, each once and none of them the file's own. For example `{"sha256": ["4b1e…"]}`. A producer that gives an item a new file of the same recording lists the file it replaces first and then every checksum that file listed, so the newest come first and a listener who skipped a revision keeps their place. A reader MAY read only the first 32.
 
 ## 11. Rights
 
