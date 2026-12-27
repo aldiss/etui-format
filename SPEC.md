@@ -352,6 +352,7 @@ What a section of kind `album` can say about its release:
 | `native_title` | text | The title in its own script, when the section's `title` spells it in Latin letters: 趣味小常识 for "Quwei xiao changshi" |
 | `title_meaning` | text | What the title means, in the collection's language: «Занимательные мелочи» |
 | `year` | integer, 1000 to 9999 | The year it first came out |
+| `released` | string | The day it first came out, `2026-07-31`; only as much as is known: `2026-07` or `2026` |
 | `country` | string | Where it comes from: ISO 3166-1 alpha-2, e.g. `CN` |
 | `language` | language | What it is sung or spoken in, e.g. `zh` |
 | `hook` | text | One line on what to expect |
@@ -360,6 +361,7 @@ What a section of kind `album` can say about its release:
 | `extensions` | object | §10.2 |
 
 - **Around the album object:** the section's `people` name the album's artists, with the role `performer`. Its `description` is about the album, and an artist's story is that person's `bio` (§4).
+- **When it came out:** `released` is the first release of the album in any country or edition, a date that exists. A producer that knows only the month or the year gives that and doesn't fill in the rest. It gives `year` as well, the same year, for readers that don't know `released`. A reader shows the date in the listener's language, and `released` where the two differ.
 - **Country and language names:** readers derive them from the codes, in the listener's language.
 - **Rating:** `{"source": text, "value": number, "best": number, "ratings": integer, "reviews": integer, "retrieved": date}`. `source` (the site's name), `value` (its average) and `best` (the top of its scale) are required, with `value` from 0 to `best` and `best` above 0. `ratings` and `reviews` say how many people rated it and wrote a review, and `retrieved` is the day the figures were read. They are a snapshot: a reader shows them as they are and doesn't fetch newer ones. The album's page on that site is a link of the section (§5.2).
 
@@ -633,7 +635,7 @@ A collection is untrusted input.
 | `examples/album-classical.json` | A classical album: a work with its movements, composer, conductor and orchestra; continuous playback |
 | `examples/audiobook.json` | A book in two files, with chapters, remembered positions and speed control |
 | `examples/fragments.json` | Favourite stretches from two long sets, as items with `start_ms` and `end_ms` |
-| `examples/rym-list.json` | A RateYourMusic round: two albums with covers, native names and pronunciation, English translations, and a timed lyrics file with translations (`examples/rym-list/`) |
+| `examples/rym-list.json` | A RateYourMusic round: two albums with covers, the day one came out and the month of the other, native names and pronunciation, English translations, and a timed lyrics file with translations (`examples/rym-list/`) |
 | `examples/song-list.json` | A song list: three songs from three albums, each in its album's section, with what each is about, why it is here, its own page and rating, and one album's `source` in a music library |
 | `examples/invalid/*.json` | Broken manifests. Each file's name says what's wrong with it |
 

@@ -86,6 +86,7 @@ SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 SAME_RECORDING = "io.github.aldiss.etui.same-recording"
 TS_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$")
 DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+RELEASED_RE = re.compile(r"([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?")
 # RFC 5646 well-formedness, approximately: language, extlang, script, region, variants, extensions, private use.
 LANG_RE = re.compile(r"^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?"
                      r"(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*"
@@ -231,6 +232,20 @@ def date_problem(v):
     except ValueError:
         return "isn't a date that exists"
     return None
+
+
+def released_problem(v):
+    """§5.2.1: a release's day, or its month or year alone when no more is known."""
+    if type(v) is not str:
+        return "isn't a string"
+    m = RELEASED_RE.fullmatch(v)
+    if not m:
+        return "isn't YYYY-MM-DD, YYYY-MM or YYYY"
+    try:
+        datetime.date(int(m.group(1)), int(m.group(2) or 1), int(m.group(3) or 1))
+    except ValueError:
+        return "isn't a date that exists"
+    return None if int(m.group(1)) >= 1000 else "isn't in a year from 1000"
 
 
 def language_problem(v):
@@ -763,11 +778,14 @@ class Manifest(Checker):
         if type(a) is not dict:
             self.rep.err(1, f"{aw} isn't an object")
             return
-        self.known(a, aw, {"native_title", "title_meaning", "year", "country", "language", "hook", "rating",
+        self.known(a, aw, {"native_title", "title_meaning", "year", "released", "country", "language", "hook", "rating",
                            "translations", "extensions"})
         for name in ("native_title", "title_meaning"):
             self.field(a, name, aw, self.text())
-        self.field(a, "year", aw, self.integer(1000, 9999))
+        year = self.field(a, "year", aw, self.integer(1000, 9999))
+        released = self.field(a, "released", aw, released_problem)
+        if year is not None and released is not None and int(released[:4]) != year:
+            self.rep.warn(f"{aw}.released is {released}, but its year is {year} (readers show released)")
         self.field(a, "country", aw, country_problem)
         self.field(a, "language", aw, language_problem)
         self.field(a, "hook", aw, self.text())
