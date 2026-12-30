@@ -149,7 +149,12 @@
           "best": 5,
           "ratings": 288,
           "reviews": 6,
-          "retrieved": "2026-11-17"
+          "retrieved": "2026-11-17",
+          "ranks": {
+            "year": 1974,
+            "in_year": 412,
+            "overall": 21806
+          }
         },
         "translations": {
           "en": {

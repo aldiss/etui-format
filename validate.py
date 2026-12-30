@@ -815,7 +815,7 @@ class Manifest(Checker):
         if type(r) is not dict:
             self.rep.err(1, f"{rw} isn't an object")
             return
-        self.known(r, rw, {"source", "value", "best", "ratings", "reviews", "retrieved"})
+        self.known(r, rw, {"source", "value", "best", "ratings", "reviews", "retrieved", "ranks"})
         number = lambda v: None if is_number(v) else "isn't a number"
         self.field(r, "source", rw, self.text(), required=True)
         value = self.field(r, "value", rw, number, required=True)
@@ -825,6 +825,15 @@ class Manifest(Checker):
         self.field(r, "retrieved", rw, date_problem)
         if value is not None and best is not None and not (best > 0 and 0 <= value <= best):
             self.rep.err(1, f"{rw}.value isn't from 0 to its best, which is above 0")
+        if "ranks" in r:
+            ranks, kw = r["ranks"], f"{rw}.ranks"
+            if type(ranks) is not dict:
+                self.rep.err(1, f"{kw} isn't an object")
+                return
+            self.known(ranks, kw, {"year", "in_year", "overall"})
+            self.field(ranks, "year", kw, self.integer(1000, 9999), required="in_year" in ranks)
+            self.field(ranks, "in_year", kw, self.integer(1))
+            self.field(ranks, "overall", kw, self.integer(1))
 
     def skyline(self, f, w):
         """§5.1: base64 of one byte a second, as many as the file has seconds, give or take one."""
